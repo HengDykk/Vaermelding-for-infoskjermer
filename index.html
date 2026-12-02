@@ -38,32 +38,19 @@
   </script>
   <style>
     :root {
-      color-scheme: light;
-      --ink: rgba(10, 17, 26, 0.96);
-      --ink-soft: rgba(10, 17, 26, 0.74);
-      --ink-faint: rgba(10, 17, 26, 0.52);
-      --panel: rgba(255, 255, 255, 0.18);
-      --panel-strong: rgba(255, 255, 255, 0.30);
-      --line: rgba(10, 17, 26, 0.14);
-      --shine: rgba(255, 255, 255, 0.58);
-      --bg-filter: saturate(0.98) contrast(1.06) brightness(1.08);
-      --overlay:
-        linear-gradient(90deg, rgba(245,248,252,0.64), rgba(245,248,252,0.20) 43%, rgba(245,248,252,0.42)),
-        linear-gradient(180deg, rgba(255,255,255,0.32), rgba(255,255,255,0.06) 50%, rgba(238,244,250,0.50));
+      color-scheme: dark;
+      --ink: #f7faff;
+      --ink-soft: #e2ebf5;
+      --ink-faint: #c4d2e1;
+      --panel: rgba(8, 23, 39, 0.48);
+      --panel-strong: rgba(8, 23, 39, 0.62);
+      --line: rgba(230, 240, 250, 0.22);
+      --shine: rgba(255, 255, 255, 0.12);
+      --bg-filter: saturate(0.92);
+      --overlay: linear-gradient(155deg, rgba(12, 31, 52, 0.66), rgba(10, 28, 48, 0.76));
     }
     body[data-theme="night"] {
-      color-scheme: dark;
-      --ink: rgba(246, 249, 255, 0.96);
-      --ink-soft: rgba(232, 239, 249, 0.78);
-      --ink-faint: rgba(232, 239, 249, 0.58);
-      --panel: rgba(6, 12, 22, 0.30);
-      --panel-strong: rgba(8, 15, 28, 0.46);
-      --line: rgba(255, 255, 255, 0.18);
-      --shine: rgba(255, 255, 255, 0.12);
-      --bg-filter: saturate(1.08) contrast(1.12) brightness(0.72);
-      --overlay:
-        linear-gradient(90deg, rgba(4,8,16,0.28), rgba(4,8,16,0.08) 45%, rgba(4,8,16,0.34)),
-        linear-gradient(180deg, rgba(2,6,14,0.10), rgba(2,6,14,0.18) 48%, rgba(2,6,14,0.46));
+      --overlay: linear-gradient(155deg, rgba(5, 15, 30, 0.62), rgba(5, 15, 30, 0.74));
     }
     * { box-sizing: border-box; }
     html {
@@ -329,7 +316,7 @@
       left: 30px;
       right: 30px;
       bottom: 14px;
-      color: #6f1d1d;
+      color: #ffcdcd;
       font-size: 14px;
       white-space: pre-wrap;
     }
@@ -367,7 +354,7 @@
     }
     .compat-legacy .bg::after {
       display: block;
-      background: rgba(3, 8, 16, 0.28);
+      background: rgba(8, 23, 39, 0.70);
     }
     .compat-reduced .mainIcon,
     .compat-legacy .mainIcon {
@@ -384,7 +371,7 @@
     .compat-reduced .stats,
     .compat-reduced .forecast {
       box-shadow: none;
-      background: rgba(255,255,255,0.34);
+      background: rgba(8,23,39,0.55);
     }
     .compat-legacy .stats,
     .compat-legacy .forecast {
@@ -403,9 +390,6 @@
       padding: 48px 72px 36px;
       color: #f3f6fb;
       font-family: Arial, Helvetica, sans-serif;
-    }
-    .compat-legacy body[data-theme="day"] .stage {
-      color: #07111e;
     }
     .compat-legacy .topbar {
       display: block;
@@ -685,16 +669,24 @@
         return "cloudy";
       }
 
-      function backgroundKeyFromSymbol(code) {
-        var symbol = String(code || "");
-        var base = keyFromSymbol(symbol);
-        var suffix = hasText(symbol, "_night") ? "_night" : (hasText(symbol, "_polartwilight") ? "_polartwilight" : "");
-        return BG_MAP[base + suffix] ? base + suffix : base;
-      }
-
-      function isNightSymbol(code) {
-        var symbol = String(code || "");
-        return hasText(symbol, "_night") || hasText(symbol, "_polartwilight");
+      function isNightSymbol(code, date) {
+        if (/_day$/.test(code)) return false;
+        if (/_(night|polartwilight)$/.test(code)) return true;
+        // MET omits the phase for overcast skies and continuous precipitation.
+        // Estimate the sun's elevation at the forecast coordinates using UTC.
+        var radians = Math.PI / 180;
+        var day = (date.getTime() - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86400000;
+        var angle = 2 * Math.PI * (day - 0.5) / 365.25;
+        var declination = 0.006918 - 0.399912 * Math.cos(angle) + 0.070257 * Math.sin(angle)
+          - 0.006758 * Math.cos(2 * angle) + 0.000907 * Math.sin(2 * angle)
+          - 0.002697 * Math.cos(3 * angle) + 0.00148 * Math.sin(3 * angle);
+        var correction = 229.18 * (0.000075 + 0.001868 * Math.cos(angle) - 0.032077 * Math.sin(angle)
+          - 0.014615 * Math.cos(2 * angle) - 0.040849 * Math.sin(2 * angle));
+        var minutes = date.getUTCHours() * 60 + date.getUTCMinutes() + correction + 4 * Number(LON);
+        var latitude = Number(LAT) * radians;
+        var elevationSine = Math.sin(latitude) * Math.sin(declination)
+          + Math.cos(latitude) * Math.cos(declination) * Math.cos((minutes / 4 - 180) * radians);
+        return elevationSine < Math.sin(-0.833 * radians);
       }
 
       function metIconUrl(symbol) {
@@ -984,9 +976,10 @@
             mainIcon.onerror = function () { this.onerror = null; this.src = metIconUrl(symbol); };
             mainIcon.src = iconUrl(symbol);
           }
-          document.body.setAttribute("data-theme", isNightSymbol(symbol) ? "night" : "day");
+          var night = isNightSymbol(symbol, new Date());
+          document.body.setAttribute("data-theme", night ? "night" : "day");
           bg = el("bg");
-          if (bg) bg.style.backgroundImage = "url('" + (BG_MAP[backgroundKeyFromSymbol(symbol)] || BG_MAP.cloudy) + "')";
+          if (bg) bg.style.backgroundImage = "url('" + (BG_MAP[keyFromSymbol(symbol) + (night ? "_night" : "")] || BG_MAP.cloudy) + "')";
           renderForecast(buildDailyForecast(timeseries));
           if (done) done(null);
         });
