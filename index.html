@@ -522,7 +522,7 @@
       </div>
       <div class="clockBlock">
         <div class="topClock" id="clock">--:--:--</div>
-        <div class="clockZone" id="clockZone">Oslo</div>
+        <div class="clockZone" id="clockZone"></div>
       </div>
     </header>
 
@@ -865,7 +865,7 @@
         var time = formatTime(now, MODE !== "legacy");
         var offset = (parseInt(time, 10) - now.getUTCHours() + 24) % 24;
         setText("clock", time);
-        setText("clockZone", offset === 2 ? "Oslo · CEST (UTC+2)" : "Oslo · CET (UTC+1)");
+        setText("clockZone", offset === 2 ? "CEST (UTC+2)" : "CET (UTC+1)");
         setText("dateLine", formatDateLine(now));
       }
 
