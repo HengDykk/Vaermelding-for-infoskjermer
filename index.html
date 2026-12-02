@@ -123,6 +123,14 @@
       font-weight: 700;
       color: var(--ink-soft);
     }
+    .clockBlock { text-align: right; }
+    .clockZone {
+      margin-top: 9px;
+      font-size: 16px;
+      font-size: clamp(13px, 1.25vw, 20px);
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
     .topClock {
       font-family: Consolas, "Liberation Mono", monospace;
       font-size: clamp(28px, 3.8vw, 58px);
@@ -388,8 +396,10 @@
     .compat-legacy .topbar > div:first-child {
       float: left;
     }
-    .compat-legacy .topClock {
+    .compat-legacy .clockBlock {
       float: right;
+    }
+    .compat-legacy .topClock {
       font-size: 66px;
     }
     .compat-legacy .city {
@@ -510,7 +520,10 @@
         <div class="city">Stavanger</div>
         <div class="dateLine" id="dateLine">Laster dato</div>
       </div>
-      <div class="topClock" id="clock">--:--:--</div>
+      <div class="clockBlock">
+        <div class="topClock" id="clock">--:--:--</div>
+        <div class="clockZone" id="clockZone">Oslo</div>
+      </div>
     </header>
 
     <section class="main" aria-label="Vær nå">
@@ -722,7 +735,14 @@
           hour12: false
         });
         if (formatted) return formatted;
-        return two(date.getHours()) + ":" + two(date.getMinutes()) + (withSeconds ? ":" + two(date.getSeconds()) : "");
+        // Older players without IANA time zone support use Oslo's EU summer-time rule.
+        var year = date.getUTCFullYear();
+        function lastSunday(month) {
+          var last = new Date(Date.UTC(year, month + 1, 0, 1));
+          return last.getTime() - last.getUTCDay() * 86400000;
+        }
+        var offset = date >= lastSunday(2) && date < lastSunday(9) ? 2 : 1;
+        return two((date.getUTCHours() + offset) % 24) + ":" + two(date.getUTCMinutes()) + (withSeconds ? ":" + two(date.getUTCSeconds()) : "");
       }
 
       function formatDateLine(date) {
@@ -842,7 +862,10 @@
 
       function updateClock() {
         var now = new Date();
-        setText("clock", formatTime(now, MODE !== "legacy"));
+        var time = formatTime(now, MODE !== "legacy");
+        var offset = (parseInt(time, 10) - now.getUTCHours() + 24) % 24;
+        setText("clock", time);
+        setText("clockZone", offset === 2 ? "Oslo · CEST (UTC+2)" : "Oslo · CET (UTC+1)");
         setText("dateLine", formatDateLine(now));
       }
 
